@@ -474,12 +474,24 @@ function parseWorkbook(classRows, eventRows) {
   // week unlocks automatically every following Monday. This means a
   // student who paid ahead for a future week's column in the Sheet
   // won't have it counted until that week actually arrives.
-  const CLASS_FUND_START = dateKey(new Date(2026, 7, 10)); // Aug 10, 2026
-  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-  const MAX_WEEKS = Math.max(0, Math.floor((today - CLASS_FUND_START) / WEEK_MS) + 1);
+  // Collection only runs during the two semesters. No collection
+  // during the sembreak (Dec 8, 2026 - Jan 17, 2027) or after May 17, 2027.
+  const COLLECTION_PERIODS = [
+    { start: dateKey(new Date(2026, 7, 10)), end: dateKey(new Date(2026, 11, 7)) },  // Aug 10 - Dec 7, 2026
+    { start: dateKey(new Date(2027, 0, 18)), end: dateKey(new Date(2027, 4, 17)) }   // Jan 18 - May 17, 2027
+  ];
+  function inCollectionPeriod(t) {
+    return COLLECTION_PERIODS.some(function (p) { return t >= p.start && t <= p.end; });
+  }
+  // Count the Mondays (week 1 = Aug 10, 2026) that have arrived and
+  // fall inside a collection period.
+  let MAX_WEEKS = 0;
+  for (let m = new Date(2026, 7, 10); dateKey(m) <= today; m.setDate(m.getDate() + 7)) {
+    if (inCollectionPeriod(dateKey(m))) MAX_WEEKS++;
+  }
   for (let c = 1; c < classHeader.length && weekly.length < MAX_WEEKS; c++) {
     const d = parseHeaderDate(classDates[c]);
-    if (d && dateKey(d) <= today) {
+    if (d && dateKey(d) <= today && inCollectionPeriod(dateKey(d))) {
       weekly.push({
         label: d.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
         due: 20,
